@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-27T11:41:20Z",
+  "id": "api",
+  "packageName": "today.honkai.oronix.api",
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "sha256": "799367aa126d1c2ed150ed153a695053e200356980e1b2f59e6e6dbfa1788f42",
+  "sizeBytes": 168734,
+  "apkUrl": "https://github.com/Era-Nova/oronix-api/releases/download/v1.0.0/oronix-api-v1.0.0.apk",
+  "releaseUrl": "https://github.com/Era-Nova/oronix-api/releases/tag/v1.0.0",
+  "minHostVersionCode": 37,
+  "protocolVersion": 1,
+  "date": "2026-12-27",
+  "summary": {
+    "en": "Oronix API v1.0.0",
+    "zh-CN": "Oronix API v1.0.0"
+  }
+}
