@@ -267,7 +267,9 @@ public final class ApiHardwareLogic {
         if (!isValidLocationProvider(provider)) {
             throw new IllegalArgumentException("Invalid location provider: " + provider);
         }
-        int rawMinTime = getOptionalInt(args, "min_time_ms", LOCATION_WATCH_MIN_TIME_DEFAULT_MS);
+        int rawMinTime = (args != null && args.containsKey("min_time_ms") && args.get("min_time_ms") != null)
+            ? getOptionalInt(args, "min_time_ms", LOCATION_WATCH_MIN_TIME_DEFAULT_MS)
+            : getOptionalInt(args, "interval_ms", LOCATION_WATCH_MIN_TIME_DEFAULT_MS);
         int minTimeMs = clampInt(rawMinTime, LOCATION_WATCH_MIN_TIME_MIN_MS, LOCATION_WATCH_MIN_TIME_MAX_MS);
 
         double rawDist = getOptionalDouble(args, "min_distance_m", 0.0);
@@ -276,7 +278,9 @@ public final class ApiHardwareLogic {
         }
         float minDistanceM = clampFloat((float) rawDist, 0.0f, LOCATION_WATCH_MIN_DIST_MAX_M);
 
-        int rawCount = getOptionalInt(args, "count", 0);
+        int rawCount = (args != null && args.containsKey("count") && args.get("count") != null)
+            ? getOptionalInt(args, "count", 0)
+            : getOptionalInt(args, "limit", 0);
         if (rawCount < 0) {
             throw new IllegalArgumentException("count must be >= 0");
         }

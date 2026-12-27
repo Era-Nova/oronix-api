@@ -340,7 +340,9 @@ public final class ApiBridgeActionActivity extends Activity {
                     }));
                 break;
             }
-            case "radio": {
+            case "radio":
+            case "spinner":
+            case "sheet": {
                 if (!hint.isEmpty()) {
                     content.addView(makeDialogBody(hint));
                 }
@@ -706,19 +708,30 @@ public final class ApiBridgeActionActivity extends Activity {
         boolean hasContentUri = !uriStr.isEmpty();
         Uri contentUri = hasContentUri ? Uri.parse(uriStr) : null;
 
-        if ("view".equals(action)) {
-            target = new Intent(Intent.ACTION_VIEW);
+        if ("view".equals(action) || "edit".equals(action)) {
+            String intentAction = "edit".equals(action) ? Intent.ACTION_EDIT : Intent.ACTION_VIEW;
             if (contentUri != null) {
+                target = new Intent(intentAction);
                 target.setDataAndType(contentUri, mime);
                 target.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             } else if (!text.isEmpty()) {
                 Uri parsed = Uri.parse(text);
                 String scheme = parsed.getScheme();
-                if (scheme == null || "file".equalsIgnoreCase(scheme) || "content".equalsIgnoreCase(scheme)) {
+                if (scheme != null && !"file".equalsIgnoreCase(scheme) && !"content".equalsIgnoreCase(scheme)) {
+                    target = new Intent(intentAction);
+                    target.setData(parsed);
+                } else if ("view".equals(action) && scheme == null) {
+                    /* Plain text without a URI scheme: fall back cleanly to ACTION_SEND. */
+                    target = new Intent(Intent.ACTION_SEND);
+                    target.setType("text/plain");
+                    target.putExtra(Intent.EXTRA_TEXT, text);
+                    if (!title.isEmpty()) {
+                        target.putExtra(Intent.EXTRA_SUBJECT, title);
+                    }
+                } else {
                     completeAndFinish(ApiBridgeLogic.ERR_INVALID_ARGS, Collections.emptyMap());
                     return;
                 }
-                target.setData(parsed);
             } else {
                 completeAndFinish(ApiBridgeLogic.ERR_INVALID_ARGS, Collections.emptyMap());
                 return;

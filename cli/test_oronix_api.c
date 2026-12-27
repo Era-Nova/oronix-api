@@ -309,7 +309,7 @@ static void handle_mock_conn(struct mock_server *srv, int cfd) {
         }
     } else if (strcmp(method, "ui.notify.list") == 0) {
         srv_send_pkt(cfd, VAPI_MSG_RESP, VAPI_FLAG_EOF, hdr.req_id, 0,
-            "{\"ok\":true,\"code\":0,\"data\":[{\"id\":\"n1\",\"title\":\"Hi\"}]}", -1, 0U);
+            "{\"ok\":true,\"code\":0,\"data\":{\"notifications\":[{\"id\":\"n1\",\"title\":\"Hi\"}],\"count\":1}}", -1, 0U);
     } else if (strcmp(method, "ui.dialog") == 0) {
         srv_send_pkt(cfd, VAPI_MSG_EVENT, VAPI_FLAG_ACTION_WAIT, hdr.req_id, 0,
             "{\"event_type\":2,\"data\":{\"actionToken\":\"0123456789abcdef0123456789abcdef\"}}",
@@ -370,11 +370,11 @@ static void handle_mock_conn(struct mock_server *srv, int cfd) {
             -1, 0U);
     } else if (strcmp(method, "wifi.scan") == 0) {
         srv_send_pkt(cfd, VAPI_MSG_RESP, VAPI_FLAG_EOF, hdr.req_id, 0,
-            "{\"ok\":true,\"code\":0,\"data\":[{\"bssid\":\"aa:bb:cc:dd:ee:ff\",\"ssid\":\"OronixNet\",\"rssi\":-45}]}",
+            "{\"ok\":true,\"code\":0,\"data\":{\"results\":[{\"bssid\":\"aa:bb:cc:dd:ee:ff\",\"ssid\":\"OronixNet\",\"rssi\":-45}],\"count\":1}}",
             -1, 0U);
     } else if (strcmp(method, "camera.info") == 0) {
         srv_send_pkt(cfd, VAPI_MSG_RESP, VAPI_FLAG_EOF, hdr.req_id, 0,
-            "{\"ok\":true,\"code\":0,\"data\":[{\"id\":\"0\",\"facing\":\"back\"}]}", -1, 0U);
+            "{\"ok\":true,\"code\":0,\"data\":{\"cameras\":[{\"id\":\"0\",\"facing\":\"back\"}],\"count\":1}}", -1, 0U);
     } else if (strcmp(method, "camera.photo") == 0) {
         int pfd = open(srv->mock_photo_path, O_RDONLY | O_CLOEXEC);
         if (pfd >= 0) {
@@ -409,7 +409,7 @@ static void handle_mock_conn(struct mock_server *srv, int cfd) {
             "{\"ok\":true,\"code\":0,\"data\":{\"supported\":true,\"enabled\":true}}", -1, 0U);
     } else if (strcmp(method, "ir.frequencies") == 0) {
         srv_send_pkt(cfd, VAPI_MSG_RESP, VAPI_FLAG_EOF, hdr.req_id, 0,
-            "{\"ok\":true,\"code\":0,\"data\":[{\"min\":30000,\"max\":60000}]}", -1, 0U);
+            "{\"ok\":true,\"code\":0,\"data\":{\"frequencies\":[{\"min\":30000,\"max\":60000}],\"count\":1}}", -1, 0U);
     } else {
         srv_send_pkt(cfd, VAPI_MSG_RESP, VAPI_FLAG_EOF, hdr.req_id, -ENOSYS,
             "{\"ok\":false,\"code\":6,\"error\":\"unknown_method\",\"message\":\"Unknown method\"}",
@@ -905,15 +905,15 @@ int main(int argc, char **argv) {
             "server read exact bytes from Guest->Host FD (termux-share)");
         pthread_mutex_unlock(&srv.mu);
 
-        /* Also test termux-share reading stdin text (no file) */
+        /* Also test termux-share reading stdin text (no file -> defaults to action=send) */
         char *t_sh_in[] = { "-t", "PipeNote", NULL };
         r = run_applet("termux-share", t_sh_in, sock_path, "shared via stdin");
         check(r.exit_code == 0, "termux-share stdin exits 0");
         pthread_mutex_lock(&srv.mu);
         check(!srv.received_share_had_fd &&
               strstr(srv.last_params, "\"text\":\"shared via stdin\"") != NULL &&
-              strstr(srv.last_params, "\"action\":\"view\"") != NULL,
-            "termux-share stdin default action=view and text");
+              strstr(srv.last_params, "\"action\":\"send\"") != NULL,
+            "termux-share stdin default action=send and text");
         pthread_mutex_unlock(&srv.mu);
 
         unlink(share_file);
@@ -1076,8 +1076,8 @@ int main(int argc, char **argv) {
         pthread_mutex_unlock(&srv.mu);
 
         r = run_applet("termux-notification-list", NULL, sock_path, NULL);
-        check(r.exit_code == 0 && strstr(r.out, "\"id\":\"n1\"") != NULL,
-            "termux-notification-list");
+        check(r.exit_code == 0 && r.out[0] == '[' && strstr(r.out, "\"id\":\"n1\"") != NULL,
+            "termux-notification-list unwraps notifications array");
 
         char *t_nrm[] = { "b1", NULL };
         r = run_applet("termux-notification-remove", t_nrm, sock_path, NULL);
@@ -1144,14 +1144,17 @@ int main(int argc, char **argv) {
         check(r.exit_code == 0 && strstr(r.out, "OronixNet") != NULL, "termux-wifi-connectioninfo");
 
         r = run_applet("termux-wifi-scaninfo", NULL, sock_path, NULL);
-        check(r.exit_code == 0 && strstr(r.out, "aa:bb:cc:dd:ee:ff") != NULL, "termux-wifi-scaninfo");
+        check(r.exit_code == 0 && r.out[0] == '[' && strstr(r.out, "aa:bb:cc:dd:ee:ff") != NULL,
+            "termux-wifi-scaninfo unwraps results array");
 
         r = run_applet("termux-camera-info", NULL, sock_path, NULL);
-        check(r.exit_code == 0 && strstr(r.out, "\"facing\":\"back\"") != NULL, "termux-camera-info");
+        check(r.exit_code == 0 && r.out[0] == '[' && strstr(r.out, "\"facing\":\"back\"") != NULL,
+            "termux-camera-info unwraps cameras array");
 
         /* termux-infrared-frequencies & termux-infrared-transmit */
         r = run_applet("termux-infrared-frequencies", NULL, sock_path, NULL);
-        check(r.exit_code == 0 && strstr(r.out, "30000") != NULL, "termux-infrared-frequencies");
+        check(r.exit_code == 0 && r.out[0] == '[' && strstr(r.out, "30000") != NULL,
+            "termux-infrared-frequencies unwraps frequencies array");
 
         char *t_ir[] = { "-f", "38000", "100,200,300", NULL };
         r = run_applet("termux-infrared-transmit", t_ir, sock_path, NULL);

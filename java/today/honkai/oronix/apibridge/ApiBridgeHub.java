@@ -1183,14 +1183,17 @@ public final class ApiBridgeHub {
         call.addCancelHook(() -> cancelPendingActionInternal(action, ApiBridgeLogic.ERR_CANCELLED));
 
         /* Always emit EVENT_ACTION_REQUIRED so foreground host can immediately trampoline. */
-        Map<String, Object> evt = new LinkedHashMap<>();
-        evt.put("action_token", token);
-        evt.put("action_kind", actionKind);
-        evt.put("component_package", ApiBridgeLogic.COMPANION_PACKAGE);
-        evt.put("component_class", ApiBridgeLogic.ACTION_ACTIVITY_CLASS);
-        evt.put("extra_key", ApiBridgeLogic.EXTRA_ACTION_TOKEN);
-        evt.put("ttl_ms", Long.valueOf(ApiBridgeLogic.ACTION_TOKEN_TTL_MS));
-        call.emitEvent(ApiBridgeLogic.EVENT_ACTION_REQUIRED, ApiBridgeLogic.toJson(evt));
+        Map<String, Object> evtData = new LinkedHashMap<>();
+        evtData.put("action_token", token);
+        evtData.put("action_kind", actionKind);
+        evtData.put("component_package", ApiBridgeLogic.COMPANION_PACKAGE);
+        evtData.put("component_class", ApiBridgeLogic.ACTION_ACTIVITY_CLASS);
+        evtData.put("extra_key", ApiBridgeLogic.EXTRA_ACTION_TOKEN);
+        evtData.put("ttl_ms", Long.valueOf(ApiBridgeLogic.ACTION_TOKEN_TTL_MS));
+        Map<String, Object> evtEnvelope = new LinkedHashMap<>();
+        evtEnvelope.put("event_type", Integer.valueOf(ApiBridgeLogic.EVENT_ACTION_REQUIRED));
+        evtEnvelope.put("data", evtData);
+        call.emitEvent(ApiBridgeLogic.EVENT_ACTION_REQUIRED, ApiBridgeLogic.toJson(evtEnvelope));
 
         if (!hostForeground) {
             postBackgroundActionNotification(call.appCtx, action);
@@ -1723,8 +1726,10 @@ public final class ApiBridgeHub {
 
         @Override
         public void emitDataEvent(Map<String, Object> data) {
-            emitEvent(ApiBridgeLogic.EVENT_DATA,
-                data != null ? ApiBridgeLogic.toJson(data) : "{}");
+            Map<String, Object> env = new LinkedHashMap<>();
+            env.put("event_type", Integer.valueOf(ApiBridgeLogic.EVENT_DATA));
+            env.put("data", data != null ? data : Collections.emptyMap());
+            emitEvent(ApiBridgeLogic.EVENT_DATA, ApiBridgeLogic.toJson(env));
         }
 
         @Override
@@ -1734,8 +1739,11 @@ public final class ApiBridgeHub {
 
         @Override
         public void succeedData(Map<String, Object> data, ParcelFileDescriptor outPfd) {
-            String json = data != null ? ApiBridgeLogic.toJson(data) : "{}";
-            succeedJson(json, outPfd);
+            Map<String, Object> env = new LinkedHashMap<>();
+            env.put("ok", Boolean.TRUE);
+            env.put("code", Integer.valueOf(ApiBridgeLogic.RESULT_OK));
+            env.put("data", data != null ? data : Collections.emptyMap());
+            succeedJson(ApiBridgeLogic.toJson(env), outPfd);
         }
 
         @Override

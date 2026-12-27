@@ -1104,7 +1104,7 @@ static int cmd_biometric(struct cli_globals *g, int argc, char **argv) {
 }
 
 static int cmd_location(struct cli_globals *g, int argc, char **argv) {
-    const char *provider = "gps";
+    const char *provider = "auto";
     const char *request = "once";
     bool watch = false;
     int64_t limit = 0;
@@ -1115,8 +1115,8 @@ static int cmd_location(struct cli_globals *g, int argc, char **argv) {
         const char *a = argv[i];
         if (strcmp(a, "-h") == 0 || strcmp(a, "--help") == 0) {
             fprintf(stdout,
-                "Usage: oronix-api location [-p gps|network|passive|fused] "
-                "[-r once|last|updates] [-w|--watch] [-n limit] [-i interval_ms]\n");
+                "Usage: oronix-api location [-p auto|gps|network|passive] "
+                "[-r once|last|updates] [-w|--watch] [-n count] [-i min_time_ms]\n");
             return API_EXIT_OK;
         }
         if (parse_global_opt(g, argc, argv, &i, &err_rc)) {
@@ -1131,12 +1131,12 @@ static int cmd_location(struct cli_globals *g, int argc, char **argv) {
         } else if (strcmp(a, "-w") == 0 || strcmp(a, "--watch") == 0) {
             watch = true;
             request = "updates";
-        } else if ((strcmp(a, "-n") == 0 || strcmp(a, "--limit") == 0) && i + 1 < argc) {
+        } else if ((strcmp(a, "-n") == 0 || strcmp(a, "--limit") == 0 || strcmp(a, "--count") == 0) && i + 1 < argc) {
             if (!api_parse_int64(argv[++i], &limit) || limit < 0) {
-                fprintf(stderr, "oronix-api location: invalid limit: %s\n", argv[i]);
+                fprintf(stderr, "oronix-api location: invalid count/limit: %s\n", argv[i]);
                 return API_EXIT_USAGE;
             }
-        } else if ((strcmp(a, "-i") == 0 || strcmp(a, "--interval") == 0) && i + 1 < argc) {
+        } else if ((strcmp(a, "-i") == 0 || strcmp(a, "--interval") == 0 || strcmp(a, "--min-time") == 0) && i + 1 < argc) {
             if (!api_parse_int64(argv[++i], &interval_ms) || interval_ms < 0) {
                 fprintf(stderr, "oronix-api location: invalid interval: %s\n", argv[i]);
                 return API_EXIT_USAGE;
@@ -1152,8 +1152,8 @@ static int cmd_location(struct cli_globals *g, int argc, char **argv) {
     api_jbuf_obj_begin(&jb);
     api_jbuf_kv_str(&jb, "provider", provider);
     api_jbuf_kv_str(&jb, "request", request);
-    if (limit > 0) api_jbuf_kv_int(&jb, "limit", limit);
-    if (interval_ms >= 0) api_jbuf_kv_int(&jb, "interval_ms", interval_ms);
+    if (limit > 0) api_jbuf_kv_int(&jb, "count", limit);
+    if (interval_ms >= 0) api_jbuf_kv_int(&jb, "min_time_ms", interval_ms);
     api_jbuf_obj_end(&jb);
 
     if (!watch) {
@@ -1182,16 +1182,20 @@ static int cmd_location(struct cli_globals *g, int argc, char **argv) {
 }
 
 static int cmd_camera_photo(struct cli_globals *g, int argc, char **argv) {
-    const char *camera_id = "0";
+    const char *camera_id = NULL;
     const char *out_path = NULL;
+    const char *flash = NULL;
     int64_t quality = -1;
+    int64_t width = -1;
+    int64_t height = -1;
     int err_rc = 0;
 
     for (int i = 0; i < argc; i++) {
         const char *a = argv[i];
         if (strcmp(a, "-h") == 0 || strcmp(a, "--help") == 0) {
             fprintf(stdout,
-                "Usage: oronix-api camera-photo [-c|--camera <id>] [-o|--output <path|->] [--quality <1-100>]\n");
+                "Usage: oronix-api camera-photo [-c|--camera <id>] [-o|--output <path|->] "
+                "[--width <px>] [--height <px>] [--quality <1-100>] [--flash off|on|auto]\n");
             return API_EXIT_OK;
         }
         if (parse_global_opt(g, argc, argv, &i, &err_rc)) {
@@ -1207,6 +1211,18 @@ static int cmd_camera_photo(struct cli_globals *g, int argc, char **argv) {
                 fprintf(stderr, "oronix-api camera-photo: invalid quality (1..100)\n");
                 return API_EXIT_USAGE;
             }
+        } else if (strcmp(a, "--width") == 0 && i + 1 < argc) {
+            if (!api_parse_int64(argv[++i], &width) || width <= 0 || width > 32768) {
+                fprintf(stderr, "oronix-api camera-photo: invalid width\n");
+                return API_EXIT_USAGE;
+            }
+        } else if (strcmp(a, "--height") == 0 && i + 1 < argc) {
+            if (!api_parse_int64(argv[++i], &height) || height <= 0 || height > 32768) {
+                fprintf(stderr, "oronix-api camera-photo: invalid height\n");
+                return API_EXIT_USAGE;
+            }
+        } else if (strcmp(a, "--flash") == 0 && i + 1 < argc) {
+            flash = argv[++i];
         } else if (a[0] != '-' && !out_path) {
             out_path = a;
         } else {
@@ -1216,10 +1232,13 @@ static int cmd_camera_photo(struct cli_globals *g, int argc, char **argv) {
     }
 
     struct api_jbuf jb;
-    api_jbuf_init(&jb, 256U);
+    api_jbuf_init(&jb, 512U);
     api_jbuf_obj_begin(&jb);
-    api_jbuf_kv_str(&jb, "camera_id", camera_id);
+    if (camera_id) api_jbuf_kv_str(&jb, "camera_id", camera_id);
     if (quality > 0) api_jbuf_kv_int(&jb, "quality", quality);
+    if (width > 0) api_jbuf_kv_int(&jb, "width", width);
+    if (height > 0) api_jbuf_kv_int(&jb, "height", height);
+    if (flash) api_jbuf_kv_str(&jb, "flash", flash);
     api_jbuf_obj_end(&jb);
     if (!api_jbuf_ok(&jb)) {
         fprintf(stderr, "oronix-api camera-photo: invalid parameters\n");

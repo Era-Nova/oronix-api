@@ -89,6 +89,11 @@ public final class ApiHardwareLogicTest {
         check(Math.abs(customWatch.minDistanceM - 12.5f) < 1e-4f, "watch min_distance_m 12.5");
         check(customWatch.count == 5, "watch count 5");
 
+        ApiHardwareLogic.LocationWatchParams aliasWatch = ApiHardwareLogic.parseLocationWatchParams(
+            mapOf("provider", "gps", "interval_ms", Integer.valueOf(2500), "limit", Integer.valueOf(3)));
+        check(aliasWatch.minTimeMs == 2500, "watch interval_ms alias");
+        check(aliasWatch.count == 3, "watch limit alias");
+
         checkThrows(() -> ApiHardwareLogic.parseLocationWatchParams(mapOf("min_distance_m", Double.valueOf(-1.0))),
             "reject negative min_distance_m");
         checkThrows(() -> ApiHardwareLogic.parseLocationWatchParams(mapOf("count", Integer.valueOf(-2))),

@@ -41,7 +41,7 @@ final class UiApiHandlers {
     private static final int MAX_CLIPBOARD_RETURN_CHARS = ApiBridgeLogic.MAX_JSON_BYTES - 2048;
 
     private static final Set<String> SUPPORTED_DIALOG_WIDGETS = Collections.unmodifiableSet(
-        new HashSet<>(Arrays.asList("confirm", "text", "radio", "checkbox", "date", "time")));
+        new HashSet<>(Arrays.asList("confirm", "text", "radio", "checkbox", "spinner", "sheet", "date", "time")));
 
     private static final AtomicInteger AUTO_NOTIFY_SEQ = new AtomicInteger(1);
 
@@ -402,7 +402,8 @@ final class UiApiHandlers {
         if (values.isEmpty()) {
             values = ApiBridgeLogic.getJsonStringList(args, "items");
         }
-        if (("radio".equals(widget) || "checkbox".equals(widget)) && values.isEmpty()) {
+        if (("radio".equals(widget) || "checkbox".equals(widget)
+                || "spinner".equals(widget) || "sheet".equals(widget)) && values.isEmpty()) {
             ctx.fail(ApiBridgeLogic.ERR_INVALID_ARGS, "Dialog widget '" + widget + "' requires non-empty 'values'");
             return;
         }
@@ -433,7 +434,7 @@ final class UiApiHandlers {
     private static void handleShare(ApiCallContext ctx) {
         Map<String, Object> args = ctx.args();
         String action = ApiBridgeLogic.getJsonString(args, "action", "send").trim().toLowerCase(Locale.ROOT);
-        if (!"send".equals(action) && !"view".equals(action)) {
+        if (!"send".equals(action) && !"view".equals(action) && !"edit".equals(action)) {
             ctx.fail(ApiBridgeLogic.ERR_INVALID_ARGS, "Unsupported share action: " + action);
             return;
         }

@@ -100,6 +100,61 @@ static int termux_call_simple(
     return rc;
 }
 
+static int termux_call_unwrap_array(
+        const char *applet,
+        const char *method,
+        const char *array_field,
+        uint32_t timeout_ms) {
+    struct api_call_opts opts;
+    api_call_opts_init(&opts, applet);
+    opts.timeout_ms = timeout_ms;
+
+    struct api_response resp;
+    int rc = api_call(&opts, method, "{}", &resp);
+    if (rc == API_EXIT_OK && resp.payload && resp.payload_len > 0U) {
+        struct api_json_val dv;
+        const char *ptr = resp.payload;
+        size_t len = resp.payload_len;
+        if (api_json_find_field(resp.payload, resp.payload_len, "data", &dv)) {
+            ptr = dv.ptr;
+            len = dv.len;
+            if (dv.type == API_JSON_OBJECT && array_field != NULL) {
+                struct api_json_val av;
+                if (api_json_find_field(dv.ptr, dv.len, array_field, &av) &&
+                    av.type == API_JSON_ARRAY) {
+                    ptr = av.ptr;
+                    len = av.len;
+                }
+            }
+        }
+        if (len > 0U) {
+            if (fwrite(ptr, 1U, len, stdout) != len ||
+                (ptr[len - 1U] != '\n' && fputc('\n', stdout) == EOF)) {
+                rc = API_EXIT_ERR;
+            }
+        }
+    }
+    api_response_free(&resp);
+    return rc;
+}
+
+static int t_noarg_array(
+        const char *applet,
+        const char *method,
+        const char *array_field,
+        int argc,
+        char **argv) {
+    if (argc >= 2 && (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0)) {
+        printf("Usage: %s\n", applet);
+        return API_EXIT_OK;
+    }
+    if (argc > 1) {
+        fprintf(stderr, "%s: unexpected argument: %s\n", applet, argv[1]);
+        return API_EXIT_USAGE;
+    }
+    return termux_call_unwrap_array(applet, method, array_field, VAPI_DEFAULT_TIMEOUT_MS);
+}
+
 static int t_noarg(const char *applet, const char *method, int argc, char **argv) {
     if (argc >= 2 && (strcmp(argv[1], "-h") == 0 || strcmp(argv[1], "--help") == 0)) {
         printf("Usage: %s\n", applet);
@@ -148,7 +203,7 @@ static int t_volume(int argc, char **argv) {
         return API_EXIT_OK;
     }
     if (argc == 1) {
-        return termux_call_simple("termux-volume", "device.volume", "{}", VAPI_DEFAULT_TIMEOUT_MS, false);
+        return termux_call_unwrap_array("termux-volume", "device.volume", "streams", VAPI_DEFAULT_TIMEOUT_MS);
     }
     if (argc != 3) {
         fprintf(stderr, "Usage: termux-volume [<stream> <volume>]\n");
@@ -587,7 +642,7 @@ static int t_dialog(int argc, char **argv) {
 }
 
 static int t_share(int argc, char **argv) {
-    const char *action = "view";
+    const char *action = NULL;
     const char *content_type = NULL;
     const char *title = NULL;
     const char *file_path = NULL;
@@ -612,6 +667,10 @@ static int t_share(int argc, char **argv) {
             fprintf(stderr, "termux-share: unexpected argument: %s\n", a);
             return API_EXIT_USAGE;
         }
+    }
+
+    if (!action) {
+        action = file_path ? "view" : "send";
     }
 
     int send_fd = -1;
@@ -802,7 +861,7 @@ static int t_location(int argc, char **argv) {
 }
 
 static int t_camera_photo(int argc, char **argv) {
-    const char *camera_id = "0";
+    const char *camera_id = NULL;
     const char *out_path = NULL;
 
     for (int i = 1; i < argc; i++) {
@@ -832,7 +891,7 @@ static int t_camera_photo(int argc, char **argv) {
     struct api_jbuf jb;
     api_jbuf_init(&jb, 128U);
     api_jbuf_obj_begin(&jb);
-    api_jbuf_kv_str(&jb, "camera_id", camera_id);
+    if (camera_id) api_jbuf_kv_str(&jb, "camera_id", camera_id);
     api_jbuf_obj_end(&jb);
     if (!api_jbuf_ok(&jb)) {
         fprintf(stderr, "termux-camera-photo: invalid parameters\n");
@@ -982,7 +1041,7 @@ int oronix_termux_compat_dispatch(const char *applet, int argc, char **argv) {
     if (strcmp(applet, "termux-notification") == 0) return t_notification(argc, argv);
     if (strcmp(applet, "termux-notification-remove") == 0) return t_notification_remove(argc, argv);
     if (strcmp(applet, "termux-notification-list") == 0) {
-        return t_noarg(applet, "ui.notify.list", argc, argv);
+        return t_noarg_array(applet, "ui.notify.list", "notifications", argc, argv);
     }
     if (strcmp(applet, "termux-dialog") == 0) return t_dialog(argc, argv);
     if (strcmp(applet, "termux-share") == 0) return t_share(argc, argv);
@@ -994,14 +1053,14 @@ int oronix_termux_compat_dispatch(const char *applet, int argc, char **argv) {
         return t_noarg(applet, "wifi.info", argc, argv);
     }
     if (strcmp(applet, "termux-wifi-scaninfo") == 0) {
-        return t_noarg(applet, "wifi.scan", argc, argv);
+        return t_noarg_array(applet, "wifi.scan", "results", argc, argv);
     }
     if (strcmp(applet, "termux-camera-info") == 0) {
-        return t_noarg(applet, "camera.info", argc, argv);
+        return t_noarg_array(applet, "camera.info", "cameras", argc, argv);
     }
     if (strcmp(applet, "termux-camera-photo") == 0) return t_camera_photo(argc, argv);
     if (strcmp(applet, "termux-infrared-frequencies") == 0) {
-        return t_noarg(applet, "ir.frequencies", argc, argv);
+        return t_noarg_array(applet, "ir.frequencies", "frequencies", argc, argv);
     }
     if (strcmp(applet, "termux-infrared-transmit") == 0) return t_ir_transmit(argc, argv);
     if (strcmp(applet, "termux-open-url") == 0) return t_open_url(argc, argv);
