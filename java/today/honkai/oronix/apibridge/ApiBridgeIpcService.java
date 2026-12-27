@@ -10,6 +10,9 @@ import today.honkai.oronix.api.ApiBridgeVerifier;
 
 /**
  * Bound Binder IPC v1 service exposed strictly to same-signature {@code today.honkai.oronix}.
+ *
+ * Pre-Parcel caller UID + signature verification is enforced inside
+ * {@link ApiBridgeProtocol.ServiceStub#onTransact} via {@link #isCallerAuthorized(int)}.
  */
 public final class ApiBridgeIpcService extends Service {
     private final ApiBridgeProtocol.ServiceStub binder = new ApiBridgeProtocol.ServiceStub() {
@@ -67,5 +70,17 @@ public final class ApiBridgeIpcService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return binder;
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        ApiBridgeHub.getInstance().onAllClientsUnbound();
+        return false;
+    }
+
+    @Override
+    public void onDestroy() {
+        ApiBridgeHub.getInstance().onAllClientsUnbound();
+        super.onDestroy();
     }
 }

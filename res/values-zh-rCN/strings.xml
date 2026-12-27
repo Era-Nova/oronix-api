@@ -2,4 +2,95 @@
 <resources>
     <string name="app_name">Oronix API</string>
     <string name="app_subtitle">面向 Oronix 的零联网 Android 硬件与自动化桥接伴侣</string>
+    <string name="badge_zero_internet">零联网隔离</string>
+
+    <!-- Host verification & runtime status -->
+    <string name="host_status_checking">正在校验 Oronix 宿主签名…</string>
+    <string name="host_status_verified">已验签：today.honkai.oronix（同签名宿主）</string>
+    <string name="host_status_not_installed">未安装 Oronix 宿主（today.honkai.oronix）</string>
+    <string name="host_status_disabled">Oronix 宿主已被停用</string>
+    <string name="host_status_sig_mismatch">与 today.honkai.oronix 签名不匹配</string>
+    <string name="host_status_uid_invalid">宿主 UID 归属校验失败</string>
+
+    <string name="master_switch_title">启用 API 桥接</string>
+    <string name="master_switch_desc">允许同签名 Oronix 宿主会话调用已授权的本地能力</string>
+    <string name="status_runtime_line">会话：%1$d  ·  活动调用：%2$d  ·  硬件前台服务：%3$s</string>
+    <string name="fgs_state_active">运行中</string>
+    <string name="fgs_state_idle">空闲</string>
+    <string name="btn_stop_active_hardware">停止所有活动硬件</string>
+    <string name="stop_reason_setup_ui">已在 Oronix API 控制面板中停止</string>
+    <string name="stop_reason_notification">已从前台服务通知停止</string>
+
+    <!-- Domain policy ceilings -->
+    <string name="section_policies_title">分域策略上限</string>
+    <string name="section_policies_desc">由 Oronix API 本地独占管理，宿主与 Linux 客体无法越权提升策略。</string>
+    <string name="domain_device_title">设备与传感器</string>
+    <string name="domain_device_desc">设备信息、电量、亮度、音量、震动、手电筒、语音播报、传感器</string>
+    <string name="domain_ui_title">界面与交互</string>
+    <string name="domain_ui_desc">Toast、通知、对话框、系统分享、剪贴板、生物识别</string>
+    <string name="domain_location_title">定位与网络</string>
+    <string name="domain_location_desc">GPS/网络定位、网络状态、Wi-Fi 信息与扫描</string>
+    <string name="domain_camera_title">相机</string>
+    <string name="domain_camera_desc">Camera2 参数信息与静态拍照</string>
+    <string name="domain_nearby_title">近场硬件</string>
+    <string name="domain_nearby_desc">蓝牙状态与 BLE 扫描、NFC 状态、红外发射</string>
+    <string name="policy_off">关闭</string>
+    <string name="policy_ask">询问</string>
+    <string name="policy_allow">允许</string>
+
+    <!-- Runtime permissions -->
+    <string name="section_permissions_title">运行时权限</string>
+    <string name="section_permissions_desc">按需为计划使用的硬件能力授予 Android 权限。</string>
+    <string name="perm_notifications_title">通知权限</string>
+    <string name="perm_notifications_desc">用于 ui.notify 与后台操作确认提示</string>
+    <string name="perm_location_title">位置权限</string>
+    <string name="perm_location_desc">用于 GPS/网络定位与 Wi-Fi 扫描</string>
+    <string name="perm_camera_title">相机权限</string>
+    <string name="perm_camera_desc">用于 Camera2 静态拍照</string>
+    <string name="perm_bluetooth_title">蓝牙权限</string>
+    <string name="perm_bluetooth_desc">用于蓝牙状态查询与 BLE 扫描</string>
+    <string name="perm_write_settings_title">修改系统设置</string>
+    <string name="perm_write_settings_desc">可选；仅在调整屏幕亮度时需要</string>
+    <string name="perm_status_granted">已授权</string>
+    <string name="perm_status_denied">未授权</string>
+    <string name="perm_status_install_time">安装时已授权</string>
+    <string name="btn_grant">授权</string>
+    <string name="btn_open_settings">前往设置</string>
+
+    <!-- Audit log -->
+    <string name="section_audit_title">最近调用审计</string>
+    <string name="audit_empty">当前进程尚未记录任何 API 调用。</string>
+    <string name="btn_clear">清空</string>
+
+    <!-- Foreground service & notifications -->
+    <string name="notif_channel_fgs">活动硬件桥接</string>
+    <string name="notif_channel_fgs_desc">传感器、定位或相机硬件处于活动状态时显示持续指示</string>
+    <string name="fgs_notif_title">Oronix API 硬件运行中</string>
+    <string name="fgs_notif_default_text">本地硬件桥接任务正在运行</string>
+    <string name="fgs_notif_multi_text">%1$s（共 %2$d 项活动）</string>
+    <string name="action_stop_all">全部停止</string>
+
+    <string name="notif_channel_actions">操作确认提示</string>
+    <string name="notif_channel_actions_desc">当 Oronix 在后台请求用户确认或输入时弹出提醒</string>
+    <string name="notif_action_confirm_text">点击审批请求：%1$s</string>
+    <string name="notif_action_prompt_title">Oronix API 需要您的操作</string>
+    <string name="notif_action_prompt_text">点击完成：%1$s</string>
+
+    <string name="notif_channel_user_min">Oronix 通知（静默）</string>
+    <string name="notif_channel_user_low">Oronix 通知（低）</string>
+    <string name="notif_channel_user_default">Oronix 通知</string>
+    <string name="notif_channel_user_high">Oronix 通知（高）</string>
+
+    <!-- Action trampoline dialogs -->
+    <string name="confirm_title">允许此 Oronix API 请求？</string>
+    <string name="confirm_body">Oronix 请求调用 %1$s（当前域策略为“询问”）。</string>
+    <string name="dialog_default_title">Oronix API 输入</string>
+    <string name="biometric_title">验证身份</string>
+    <string name="share_chooser_title">分享至</string>
+    <string name="action_allow_once">本次允许</string>
+    <string name="action_deny">拒绝</string>
+    <string name="action_ok">确定</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_yes">是</string>
+    <string name="action_no">否</string>
 </resources>
