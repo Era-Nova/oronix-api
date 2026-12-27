@@ -157,7 +157,7 @@ class TestGenReleaseManifest(unittest.TestCase):
             data["releaseUrl"],
             f"https://github.com/Era-Nova/oronix-api/releases/tag/{repo_tag}",
         )
-        self.assertEqual(data["minHostVersionCode"], 36)
+        self.assertEqual(data["minHostVersionCode"], 37)
         self.assertEqual(data["protocolVersion"], 1)
         self.assertEqual(data["date"], "2026-12-26")
         self.assertEqual(
@@ -186,9 +186,9 @@ class TestGenReleaseManifest(unittest.TestCase):
             "--min-host-version-code",
             "32",
             "--summary-en",
-            "Oronix API v1.2.0 — USB audio & serial fixes",
+            "Oronix API v1.2.0 — Camera2 & sensor fixes",
             "--summary-zh",
-            "Oronix API v1.2.0 — USB 串口与稳定性修复",
+            "Oronix API v1.2.0 — Camera2 与传感器稳定性修复",
             "--output",
             out_path,
         )
@@ -202,8 +202,8 @@ class TestGenReleaseManifest(unittest.TestCase):
         self.assertRegex(data["generatedAt"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
         self.assertRegex(data["date"], r"^\d{4}-\d{2}-\d{2}$")
         self.assertEqual(data["date"], data["generatedAt"][:10])
-        self.assertEqual(data["summary"]["en"], "Oronix API v1.2.0 — USB audio & serial fixes")
-        self.assertEqual(data["summary"]["zh-CN"], "Oronix API v1.2.0 — USB 串口与稳定性修复")
+        self.assertEqual(data["summary"]["en"], "Oronix API v1.2.0 — Camera2 & sensor fixes")
+        self.assertEqual(data["summary"]["zh-CN"], "Oronix API v1.2.0 — Camera2 与传感器稳定性修复")
 
     def test_print_updates_snippet_during_generate_and_from_manifest(self):
         repo_meta = MOD.parse_android_manifest(REPO_MANIFEST_PATH)
@@ -234,7 +234,7 @@ class TestGenReleaseManifest(unittest.TestCase):
         self.assertNotIn("generatedAt", entry)
         self.assertEqual(entry["id"], "api")
         self.assertEqual(entry["packageName"], "today.honkai.oronix.api")
-        self.assertEqual(entry["minHostVersionCode"], 36)
+        self.assertEqual(entry["minHostVersionCode"], 37)
         self.assertEqual(entry["protocolVersion"], 1)
         self.assertEqual(entry["sizeBytes"], len(b"snippet-apk-bytes"))
         self.assertEqual(entry["sha256"], hashlib.sha256(b"snippet-apk-bytes").hexdigest())

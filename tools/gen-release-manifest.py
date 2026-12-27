@@ -27,7 +27,7 @@ PROTOCOL_VERSION_META_NAME = "today.honkai.oronix.api.PROTOCOL_VERSION"
 DEFAULT_REPO_URL = "https://github.com/Era-Nova/oronix-api"
 DEFAULT_ANDROID_MANIFEST = "AndroidManifest.xml"
 DEFAULT_OUTPUT = "build/release-manifest.json"
-DEFAULT_MIN_HOST_VERSION_CODE = 36
+DEFAULT_MIN_HOST_VERSION_CODE = 37
 
 MAX_APK_BYTES = 64 * 1024 * 1024  # 64 MiB
 MAX_SINGLE_MANIFEST_BYTES = 32 * 1024  # 32 KiB
@@ -530,7 +530,7 @@ def parse_args(argv=None):
     parser.add_argument(
         "--print-updates-snippet",
         action="store_true",
-        help="Print legacy updates-v1.json 'apibridge' entry snippet to stdout",
+        help="Print legacy updates-v1.json 'api' entry snippet to stdout",
     )
     return parser.parse_args(argv)
 

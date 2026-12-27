@@ -1,0 +1,426 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-api-tools:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install musl-tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+
+      - name: Build & test C11 CLI natively on ARM64
+        run: make test-cli
+
+      - name: Build & verify static ARM64 oronix-api-tools asset
+        run: |
+          set -euo pipefail
+          make api-tools-asset
+          ASSET="build/assets/bin/arm64-v8a/oronix-api-tools"
+          readelf -h "$ASSET"
+          readelf -l "$ASSET"
+          if readelf -l "$ASSET" | grep -q 'INTERP'; then
+            echo "ERROR: $ASSET must not have PT_INTERP" >&2
+            exit 1
+          fi
+          if readelf -d "$ASSET" 2>/dev/null | grep -q '(NEEDED)'; then
+            echo "ERROR: $ASSET must not have DT_NEEDED" >&2
+            exit 1
+          fi
+          "$ASSET" --version
+          "$ASSET" oronix-api --version
+          "$ASSET" oronix-api list-applets
+
+      - name: Upload static ARM64 oronix-api-tools asset
+        uses: actions/upload-artifact@v7
+        with:
+          name: oronix-api-tools-arm64-${{ github.sha }}
+          path: build/assets/bin/arm64-v8a/oronix-api-tools
+          retention-days: 1
+
+  release:
+    needs: build-api-tools
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download static ARM64 oronix-api-tools asset
+        uses: actions/download-artifact@v7
+        with:
+          name: oronix-api-tools-arm64-${{ github.sha }}
+          path: build/prebuilt-api-tools
+
+      - name: Validate tag version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VER="$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml | head -n 1)"
+          CODE="$(sed -n 's/.*android:versionCode="\([^"]*\)".*/\1/p' AndroidManifest.xml | head -n 1)"
+          TAG_NO_V="${TAG#v}"
+          TAG_BASE="${TAG_NO_V%%-*}"
+          if [ -z "$VER" ] || [ -z "$CODE" ]; then
+            echo "ERROR: could not read android:versionName or android:versionCode from AndroidManifest.xml" >&2
+            exit 1
+          fi
+          if [ "$TAG_NO_V" != "$VER" ] && [ "$TAG_BASE" != "$VER" ]; then
+            echo "ERROR: tag '$TAG' does not match AndroidManifest.xml versionName '$VER'" >&2
+            exit 1
+          fi
+          echo "Tag $TAG matches AndroidManifest.xml versionName=$VER (versionCode=$CODE)"
+
+      - name: Verify signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          for var in KEYSTORE_BASE64 KEY_ALIAS KEYSTORE_PASS; do
+            if [ -z "${!var}" ]; then
+              echo "ERROR: missing required repository secret: $var" >&2
+              exit 1
+            fi
+          done
+
+      - name: Set up JDK 21 & Android SDK
+        uses: ./.github/actions/setup-android
+
+      - name: Run static architecture gate, pure-JVM tests, CLI tests & manifest tests
+        run: |
+          ./tools/check-arch.sh
+          make test
+          make test-cli
+          python3 -m unittest tools/test_gen_release_manifest.py -v
+
+      - name: Build and sign release and debug APKs
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+          EXPECTED_SIGNER_SHA256: ${{ vars.EXPECTED_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          RELEASE_APK="build/oronix-api-${TAG}.apk"
+          DEBUG_APK="build/oronix-api-${TAG}-debug.apk"
+
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/release.jks"
+          chmod 600 "$RUNNER_TEMP/release.jks"
+
+          KEYSTORE="$RUNNER_TEMP/release.jks" \
+          KEY_ALIAS="$KEY_ALIAS" \
+          KEYSTORE_PASS="$KEYSTORE_PASS" \
+          KEY_PASS="${KEY_PASS:-$KEYSTORE_PASS}" \
+            make apk BUILD_TYPE=release ORONIX_MAIN_APK="" EXPECTED_SIGNER_SHA256="$EXPECTED_SIGNER_SHA256" \
+              PREBUILT_API_TOOLS_ASSET="build/prebuilt-api-tools/oronix-api-tools"
+          "$BUILD_TOOLS/apksigner" verify --print-certs build/oronix-api.apk
+          cp build/oronix-api.apk "$RELEASE_APK"
+
+          KEYSTORE="$RUNNER_TEMP/release.jks" \
+          KEY_ALIAS="$KEY_ALIAS" \
+          KEYSTORE_PASS="$KEYSTORE_PASS" \
+          KEY_PASS="${KEY_PASS:-$KEYSTORE_PASS}" \
+            make apk BUILD_TYPE=debug ORONIX_MAIN_APK="" EXPECTED_SIGNER_SHA256="$EXPECTED_SIGNER_SHA256" \
+              PREBUILT_API_TOOLS_ASSET="build/prebuilt-api-tools/oronix-api-tools"
+          "$BUILD_TOOLS/apksigner" verify --print-certs build/oronix-api.apk
+          cp build/oronix-api.apk "$DEBUG_APK"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Publish GitHub Release & release-manifest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          REPO_URL="${GITHUB_SERVER_URL%/}/${GITHUB_REPOSITORY}"
+          RELEASE_APK="build/oronix-api-${TAG}.apk"
+          RELEASE_SHA="build/oronix-api-${TAG}.apk.sha256"
+          DEBUG_APK="build/oronix-api-${TAG}-debug.apk"
+          DEBUG_SHA="build/oronix-api-${TAG}-debug.apk.sha256"
+          RELEASE_MANIFEST="build/release-manifest.json"
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+
+          (cd build && sha256sum "$(basename "$RELEASE_APK")" > "$(basename "$RELEASE_SHA")")
+          (cd build && sha256sum "$(basename "$DEBUG_APK")" > "$(basename "$DEBUG_SHA")")
+
+          python3 tools/gen-release-manifest.py \
+            --android-manifest AndroidManifest.xml \
+            --tag "$TAG" \
+            --apk "$RELEASE_APK" \
+            --repo-url "$REPO_URL" \
+            --output "$RELEASE_MANIFEST"
+
+          python3 - "$TAG" "$NOTES_FILE" "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" <<'PY'
+          import os, re, subprocess, sys
+
+          tag, out_path, repo_url = sys.argv[1], sys.argv[2], sys.argv[3]
+          tag_no_v = tag[1:] if tag.startswith("v") else tag
+          is_pre = "-" in tag
+
+          def git(*args):
+              r = subprocess.run(["git", *args], capture_output=True, text=True)
+              return r.stdout.strip() if r.returncode == 0 else ""
+
+          candidates = [
+              t for t in git("tag", "--merged", "HEAD^", "--list", "v*", "--sort=-v:refname").splitlines()
+              if t and t != tag
+          ]
+          prev_tag = ""
+          if not is_pre:
+              stable = [t for t in candidates if "-" not in t]
+              prev_tag = stable[0] if stable else (candidates[0] if candidates else "")
+          elif candidates:
+              prev_tag = candidates[0]
+
+          def extract_summary_notes(section_lines):
+              out = []
+              in_top_fence = False
+              in_stripped_sub = False
+              in_stripped_fence = False
+              last_top_bullet_idx = -1
+
+              def strip_trailing_colon(s):
+                  s = re.sub(r"(\*\*|__)\s*[：:]\s*$", r"\1", s)
+                  s = re.sub(r"[：:]\s*(\*\*|__)\s*$", r"\1", s)
+                  return re.sub(r"[：:]\s*$", "", s)
+
+              for raw_line in section_lines:
+                  trimmed = raw_line.strip()
+                  if in_stripped_sub:
+                      if in_stripped_fence:
+                          if re.match(r"^[ \t]*```", raw_line):
+                              in_stripped_fence = False
+                          continue
+                      if re.match(r"^[ \t]+```", raw_line):
+                          in_stripped_fence = True
+                          continue
+                      if trimmed == "" or re.match(r"^[ \t]+", raw_line):
+                          continue
+                      in_stripped_sub = False
+                      if out and out[-1] != "" and re.match(r"^#{1,6}\s+", raw_line):
+                          out.append("")
+
+                  if not in_top_fence and re.match(r"^```", trimmed):
+                      in_top_fence = True
+                      last_top_bullet_idx = -1
+                      out.append(raw_line)
+                      continue
+                  if in_top_fence:
+                      if re.match(r"^```", trimmed):
+                          in_top_fence = False
+                      out.append(raw_line)
+                      continue
+
+                  if re.match(r"^[ \t]+(?:[-*+]|\d+\.)\s+", raw_line):
+                      in_stripped_sub = True
+                      if last_top_bullet_idx >= 0:
+                          out[last_top_bullet_idx] = strip_trailing_colon(out[last_top_bullet_idx])
+                      continue
+
+                  if re.match(r"^(?:[-*+]|\d+\.)\s+", raw_line):
+                      last_top_bullet_idx = len(out)
+                      out.append(raw_line)
+                      continue
+
+                  if trimmed != "":
+                      last_top_bullet_idx = -1
+                  out.append(raw_line)
+
+              return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+          notes = ""
+          if os.path.isfile("CHANGELOG.md"):
+              with open("CHANGELOG.md", "r", encoding="utf-8") as f:
+                  lines = f.read().splitlines()
+              heading_re = re.compile(
+                  rf"^##\s+\[?v?{re.escape(tag_no_v)}\]?(?:\s|$|[(\u2013\u2014])"
+              )
+              collecting = False
+              buf = []
+              for line in lines:
+                  if not collecting:
+                      if heading_re.match(line):
+                          collecting = True
+                  else:
+                      if re.match(r"^##\s+", line):
+                          break
+                      buf.append(line)
+              notes = extract_summary_notes(buf)
+
+          if not notes:
+              rev_range = f"{prev_tag}..HEAD" if prev_tag else "HEAD"
+              raw_commits = [
+                  c for c in git("log", "--no-merges", "--pretty=format:%s", rev_range).splitlines()
+                  if c and not re.match(r"^chore:\s*bump version\b", c, re.I)
+              ]
+              feats, fixes, others = [], [], []
+              for c in raw_commits[:40]:
+                  if re.match(r"^feat(?:\([^)]*\))?!?:", c, re.I):
+                      feats.append(f"- {c}")
+                  elif re.match(r"^fix(?:\([^)]*\))?!?:", c, re.I):
+                      fixes.append(f"- {c}")
+                  else:
+                      others.append(f"- {c}")
+              sections = []
+              if feats:
+                  sections.append("### Features\n" + "\n".join(feats))
+              if fixes:
+                  sections.append("### Fixes\n" + "\n".join(fixes))
+              if others:
+                  sections.append("### Other Changes\n" + "\n".join(others))
+              notes = "\n\n".join(sections) if sections else f"Release {tag}"
+
+          if prev_tag and f"/compare/{prev_tag}...{tag}" not in notes:
+              notes = f"{notes}\n\n**Full Changelog**: {repo_url}/compare/{prev_tag}...{tag}"
+
+          with open(out_path, "w", encoding="utf-8") as f:
+              f.write(notes.strip() + "\n")
+          print(f"Prepared release notes ({len(notes)} chars, prev_tag={prev_tag or 'none'})")
+          PY
+
+          EXTRA_FLAGS=()
+          if [[ "$TAG" == *-* ]]; then
+            EXTRA_FLAGS+=(--prerelease)
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --title "Oronix API ${TAG}" \
+              --notes-file "$NOTES_FILE" \
+              ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
+            gh release upload "$TAG" \
+              "$RELEASE_APK" "$RELEASE_SHA" \
+              "$DEBUG_APK" "$DEBUG_SHA" \
+              "$RELEASE_MANIFEST" \
+              --clobber
+          else
+            gh release create "$TAG" \
+              "$RELEASE_APK" "$RELEASE_SHA" \
+              "$DEBUG_APK" "$DEBUG_SHA" \
+              "$RELEASE_MANIFEST" \
+              --title "Oronix API ${TAG}" \
+              --notes-file "$NOTES_FILE" \
+              ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
+          fi
+
+      - name: Publish release-meta branch & step summary
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          SERVER_URL="${GITHUB_SERVER_URL%/}"
+          REPO_URL="${SERVER_URL}/${GITHUB_REPOSITORY}"
+          RELEASE_MANIFEST="build/release-manifest.json"
+          META_DIR="$RUNNER_TEMP/release-meta"
+          EXISTING_MANIFEST="$RUNNER_TEMP/existing-release-manifest.json"
+          META_STATUS="skipped-prerelease"
+
+          cleanup_meta() {
+            unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 AUTH_B64 || true
+            rm -rf "$META_DIR" "$EXISTING_MANIFEST"
+          }
+          trap cleanup_meta EXIT
+
+          if [[ "$TAG" != *-* ]]; then
+            rm -rf "$META_DIR" "$EXISTING_MANIFEST"
+            mkdir -p "$META_DIR"
+            git -C "$META_DIR" init -q
+            git -C "$META_DIR" remote add origin "${REPO_URL}.git"
+
+            AUTH_B64="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\r\n')"
+            echo "::add-mask::${AUTH_B64}"
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0="http.${SERVER_URL}/.extraheader"
+            export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${AUTH_B64}"
+            export GIT_TERMINAL_PROMPT=0
+
+            REMOTE_REF="$(git -C "$META_DIR" ls-remote --heads origin refs/heads/release-meta)"
+            if [ -n "$REMOTE_REF" ]; then
+              git -C "$META_DIR" fetch --no-tags --depth=1 origin refs/heads/release-meta:refs/remotes/origin/release-meta
+              git -C "$META_DIR" show origin/release-meta:release-manifest.json > "$EXISTING_MANIFEST" 2>/dev/null || rm -f "$EXISTING_MANIFEST"
+            else
+              echo "No existing release-meta branch found on origin; creating initial branch."
+            fi
+
+            CHECK_RC=0
+            python3 tools/gen-release-manifest.py \
+              --from-manifest "$RELEASE_MANIFEST" \
+              --check-downgrade-against "$EXISTING_MANIFEST" || CHECK_RC=$?
+
+            if [ "$CHECK_RC" -eq 10 ]; then
+              echo "::warning::Skipping release-meta branch update for ${TAG}: existing release-meta has a newer versionCode."
+              META_STATUS="skipped-downgrade"
+            elif [ "$CHECK_RC" -ne 0 ]; then
+              echo "ERROR: downgrade check failed with exit code ${CHECK_RC}" >&2
+              exit "$CHECK_RC"
+            else
+              rm -rf "$META_DIR"
+              mkdir -p "$META_DIR"
+              git -C "$META_DIR" init -q
+              git -C "$META_DIR" symbolic-ref HEAD refs/heads/release-meta
+              git -C "$META_DIR" remote add origin "${REPO_URL}.git"
+              cp "$RELEASE_MANIFEST" "$META_DIR/release-manifest.json"
+              git -C "$META_DIR" add release-manifest.json
+              git -C "$META_DIR" \
+                -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                -c commit.gpgsign=false \
+                commit -q -m "release-meta: Oronix API ${TAG}"
+              git -C "$META_DIR" push --force origin HEAD:refs/heads/release-meta
+              META_STATUS="published"
+            fi
+          else
+            echo "Pre-release tag ${TAG}; skipping release-meta branch update."
+          fi
+
+          RAW_META_URL="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/release-meta/release-manifest.json"
+          {
+            echo "## Oronix API ${TAG} — Release Metadata"
+            echo ""
+            case "$META_STATUS" in
+              published)
+                echo "- **Decentralized \`release-meta\` (Oronix >= 0.6.0-rc2 / versionCode >= 37)**: Auto-published \`release-manifest.json\` to orphan branch \`release-meta\` (\`${RAW_META_URL}\`)."
+                ;;
+              skipped-downgrade)
+                echo "- **Decentralized \`release-meta\` (Oronix >= 0.6.0-rc2 / versionCode >= 37)**: Skipped updating \`release-meta\` (anti-downgrade guard: existing branch has a newer \`versionCode\`)."
+                ;;
+              skipped-prerelease)
+                echo "- **Decentralized \`release-meta\` (Oronix >= 0.6.0-rc2 / versionCode >= 37)**: Skipped for pre-release tag \`${TAG}\` (\`release-manifest.json\` is still attached to this GitHub Release)."
+                ;;
+            esac
+            echo "- **GitHub Release asset**: Uploaded \`release-manifest.json\` alongside signed APKs and \`.sha256\` files."
+            echo ""
+            echo "### Legacy \`updates-v1.json\` Fallback Snippet"
+            echo ""
+            echo "\`release-meta\` is auto-published for Oronix decentralized update checks; \`Era-Nova/oronix-packages/catalog/updates-v1.json\` is legacy fallback only."
+            echo ""
+            echo '```json'
+            python3 tools/gen-release-manifest.py \
+              --from-manifest "$RELEASE_MANIFEST" \
+              --print-updates-snippet
+            echo '```'
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
