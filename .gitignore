@@ -1,0 +1,22 @@
+# Build artifacts
+build/
+*.apk
+*.apk.idsig
+*.jar
+*.class
+__pycache__/
+*.py[cod]
+
+# CLI build artifacts
+cli/oronix-api
+cli/oronix-api-tools
+cli/test_oronix_api
+cli/*.o
+
+# Temporary local discussion docs
+discussion/
+
+# Signing secrets
+keystore.properties
+*.jks
+*.keystore

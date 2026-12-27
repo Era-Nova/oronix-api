@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build-api-tools:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install musl-tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+
+      - name: Build & test C11 CLI natively on ARM64
+        run: make test-cli
+
+      - name: Build & verify static ARM64 oronix-api-tools asset
+        run: |
+          set -euo pipefail
+          make api-tools-asset
+          ASSET="build/assets/bin/arm64-v8a/oronix-api-tools"
+          readelf -h "$ASSET"
+          readelf -l "$ASSET"
+          if readelf -l "$ASSET" | grep -q 'INTERP'; then
+            echo "ERROR: $ASSET must not have PT_INTERP" >&2
+            exit 1
+          fi
+          if readelf -d "$ASSET" 2>/dev/null | grep -q '(NEEDED)'; then
+            echo "ERROR: $ASSET must not have DT_NEEDED" >&2
+            exit 1
+          fi
+          "$ASSET" --version
+
+      - name: Upload static ARM64 oronix-api-tools asset
+        uses: actions/upload-artifact@v7
+        with:
+          name: oronix-api-tools-arm64-${{ github.sha }}
+          path: build/assets/bin/arm64-v8a/oronix-api-tools
+          retention-days: 1
+
+  build:
+    needs: build-api-tools
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download static ARM64 oronix-api-tools asset
+        uses: actions/download-artifact@v7
+        with:
+          name: oronix-api-tools-arm64-${{ github.sha }}
+          path: build/prebuilt-api-tools
+
+      - name: Set up JDK 21 & Android SDK
+        uses: ./.github/actions/setup-android
+
+      - name: Run static architecture gate, pure-JVM tests, CLI tests & manifest tool tests
+        run: |
+          ./tools/check-arch.sh
+          make test
+          make test-cli
+          python3 -m unittest tools/test_gen_release_manifest.py -v
+
+      - name: Build & verify debug and release APKs
+        run: |
+          make apk BUILD_TYPE=debug PREBUILT_API_TOOLS_ASSET=build/prebuilt-api-tools/oronix-api-tools ORONIX_MAIN_APK=""
+          make apk BUILD_TYPE=release PREBUILT_API_TOOLS_ASSET=build/prebuilt-api-tools/oronix-api-tools ORONIX_MAIN_APK=""
