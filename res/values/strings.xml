@@ -2,4 +2,95 @@
 <resources>
     <string name="app_name">Oronix API</string>
     <string name="app_subtitle">Offline Android Hardware &amp; Automation Bridge for Oronix</string>
+    <string name="badge_zero_internet">ZERO INTERNET</string>
+
+    <!-- Host verification & runtime status -->
+    <string name="host_status_checking">Verifying Oronix host signature…</string>
+    <string name="host_status_verified">Verified: today.honkai.oronix (matching signature)</string>
+    <string name="host_status_not_installed">Oronix host (today.honkai.oronix) not installed</string>
+    <string name="host_status_disabled">Oronix host is disabled</string>
+    <string name="host_status_sig_mismatch">Signature mismatch with today.honkai.oronix</string>
+    <string name="host_status_uid_invalid">Invalid host UID ownership</string>
+
+    <string name="master_switch_title">Enable API Bridge</string>
+    <string name="master_switch_desc">Allow verified Oronix host sessions to invoke permitted local capabilities</string>
+    <string name="status_runtime_line">Sessions: %1$d  ·  Active calls: %2$d  ·  Hardware FGS: %3$s</string>
+    <string name="fgs_state_active">Active</string>
+    <string name="fgs_state_idle">Idle</string>
+    <string name="btn_stop_active_hardware">Stop Active Hardware</string>
+    <string name="stop_reason_setup_ui">Stopped from Oronix API control panel</string>
+    <string name="stop_reason_notification">Stopped from foreground notification</string>
+
+    <!-- Domain policy ceilings -->
+    <string name="section_policies_title">Domain Policy Ceilings</string>
+    <string name="section_policies_desc">Owned locally by Oronix API. Oronix and Linux guests cannot escalate beyond these ceilings.</string>
+    <string name="domain_device_title">Device</string>
+    <string name="domain_device_desc">Info, battery, brightness, volume, vibrate, torch, TTS, sensors</string>
+    <string name="domain_ui_title">UI &amp; Interaction</string>
+    <string name="domain_ui_desc">Toast, notifications, dialogs, share, clipboard, biometric</string>
+    <string name="domain_location_title">Location &amp; Network</string>
+    <string name="domain_location_desc">GPS/network location, connectivity info, Wi-Fi info &amp; scan</string>
+    <string name="domain_camera_title">Camera</string>
+    <string name="domain_camera_desc">Camera2 metadata &amp; still photo capture</string>
+    <string name="domain_nearby_title">Nearby Hardware</string>
+    <string name="domain_nearby_desc">Bluetooth status &amp; BLE scan, NFC status, Consumer IR</string>
+    <string name="policy_off">OFF</string>
+    <string name="policy_ask">ASK</string>
+    <string name="policy_allow">ALLOW</string>
+
+    <!-- Runtime permissions -->
+    <string name="section_permissions_title">Runtime Permissions</string>
+    <string name="section_permissions_desc">Grant Android permissions only for the hardware domains you want to use.</string>
+    <string name="perm_notifications_title">Notifications</string>
+    <string name="perm_notifications_desc">Required for ui.notify and background action prompts</string>
+    <string name="perm_location_title">Location</string>
+    <string name="perm_location_desc">Required for GPS/network location &amp; Wi-Fi scan</string>
+    <string name="perm_camera_title">Camera</string>
+    <string name="perm_camera_desc">Required for Camera2 photo capture</string>
+    <string name="perm_bluetooth_title">Bluetooth</string>
+    <string name="perm_bluetooth_desc">Required for Bluetooth status &amp; BLE scanning</string>
+    <string name="perm_write_settings_title">Modify System Settings</string>
+    <string name="perm_write_settings_desc">Optional; required only to change screen brightness</string>
+    <string name="perm_status_granted">Granted</string>
+    <string name="perm_status_denied">Not granted</string>
+    <string name="perm_status_install_time">Granted at install</string>
+    <string name="btn_grant">Grant</string>
+    <string name="btn_open_settings">Settings</string>
+
+    <!-- Audit log -->
+    <string name="section_audit_title">Recent API Calls</string>
+    <string name="audit_empty">No API calls recorded in this process yet.</string>
+    <string name="btn_clear">Clear</string>
+
+    <!-- Foreground service & notifications -->
+    <string name="notif_channel_fgs">Active Hardware Bridge</string>
+    <string name="notif_channel_fgs_desc">Visible indicator while sensors, location, or camera hardware is active</string>
+    <string name="fgs_notif_title">Oronix API Hardware Active</string>
+    <string name="fgs_notif_default_text">Local hardware bridge session running</string>
+    <string name="fgs_notif_multi_text">%1$s (+%2$d active)</string>
+    <string name="action_stop_all">Stop All</string>
+
+    <string name="notif_channel_actions">Action Confirmations</string>
+    <string name="notif_channel_actions_desc">Prompts when Oronix requests user confirmation or input in the background</string>
+    <string name="notif_action_confirm_text">Tap to review request: %1$s</string>
+    <string name="notif_action_prompt_title">Oronix API Action Required</string>
+    <string name="notif_action_prompt_text">Tap to complete: %1$s</string>
+
+    <string name="notif_channel_user_min">Oronix Alerts (Min)</string>
+    <string name="notif_channel_user_low">Oronix Alerts (Low)</string>
+    <string name="notif_channel_user_default">Oronix Alerts</string>
+    <string name="notif_channel_user_high">Oronix Alerts (High)</string>
+
+    <!-- Action trampoline dialogs -->
+    <string name="confirm_title">Allow Oronix API Request?</string>
+    <string name="confirm_body">Oronix requested access to %1$s under ASK policy.</string>
+    <string name="dialog_default_title">Oronix API Input</string>
+    <string name="biometric_title">Confirm Identity</string>
+    <string name="share_chooser_title">Share via</string>
+    <string name="action_allow_once">Allow Once</string>
+    <string name="action_deny">Deny</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_yes">Yes</string>
+    <string name="action_no">No</string>
 </resources>
