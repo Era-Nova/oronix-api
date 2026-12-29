@@ -77,13 +77,12 @@ flowchart LR
 
 ## 3. 运行时安全、策略上限、BAL-Safe 跳板与资源隔离
 
-### 伴侣独占 5 域策略上限与隐私模式
+### 伴侣独占 5 域策略上限
 
 - `ApiBridgeHub` 在伴侣私有配置 `apibridge_prefs` 中持久化 `global_enabled`（默认 `true`）与 `domain_policy_packed`。5 个能力域各占 2 位（`0 = POLICY_OFF`、`1 = POLICY_ASK`、`2 = POLICY_ALLOW`；非法值 `3` 自动归一化收紧为 `POLICY_OFF`）。
 - **默认上限**：`device = ALLOW (2)`、`ui = ASK (1)`、`location = OFF (0)`、`camera = OFF (0)`、`nearby = OFF (0)`。
 - 仅本地 `ApiBridgeSetupActivity` 中的用户操作可以修改总开关或分域策略，Oronix 与 Linux 客体无法通过 IPC 提权。
 - 关闭总开关会立即取消所有活动调用（`ERR_DISABLED`）；将某域设为 `POLICY_OFF` 会立即取消该域内所有活动调用（`ERR_POLICY_DENIED`）。`POLICY_ASK` 弹窗经用户批准后、执行处理器前，会重新加锁复检策略以关闭 TOCTOU 竞态窗口。
-- **隐私模式门控**：当宿主置位 `INVOKE_FLAG_PRIVACY_LOCKED`（`1 << 2`）时，所有 4 个隐私敏感域（`ui`、`location`、`camera`、`nearby`）的调用均直接拒绝并返回 `ERR_PRIVACY_LOCKED`（`-EACCES`）。
 
 ### BAL-Safe `ApiBridgeActionActivity` 与 128 位 `actionToken`
 
@@ -159,7 +158,7 @@ flowchart LR
 
 **`domainPolicyPacked`**：每域占 2 位，位移 `domain * 2`（`0=device`、`1=ui`、`2=location`、`3=camera`、`4=nearby`），取值 `0 = POLICY_OFF`、`1 = POLICY_ASK`、`2 = POLICY_ALLOW`（`3` 归一化为 `POLICY_OFF`）。
 
-**`invokeFlags`**：`INVOKE_FLAG_STREAM (1 << 0)`、`INVOKE_FLAG_HOST_FOREGROUND (1 << 1)`、`INVOKE_FLAG_PRIVACY_LOCKED (1 << 2)`。
+**`invokeFlags`**：`INVOKE_FLAG_STREAM (1 << 0)`、`INVOKE_FLAG_HOST_FOREGROUND (1 << 1)`。
 
 **`eventType`**：`EVENT_DATA (1)`、`EVENT_ACTION_REQUIRED (2)`、`EVENT_PROGRESS (3)`。
 
@@ -171,7 +170,6 @@ flowchart LR
 | `1` | `ERR_DISABLED` | `disabled` | `-13`（`-EACCES`） |
 | `2` | `ERR_POLICY_DENIED` | `policy_denied` | `-13`（`-EACCES`） |
 | `3` | `ERR_NO_PERMISSION` | `no_permission` | `-1`（`-EPERM`） |
-| `4` | `ERR_PRIVACY_LOCKED` | `privacy_locked` | `-13`（`-EACCES`） |
 | `5` | `ERR_INVALID_ARGS` | `invalid_args` | `-22`（`-EINVAL`） |
 | `6` | `ERR_UNKNOWN_METHOD` | `unknown_method` | `-38`（`-ENOSYS`） |
 | `7` | `ERR_UNSUPPORTED` | `unsupported` | `-19`（`-ENODEV`） |

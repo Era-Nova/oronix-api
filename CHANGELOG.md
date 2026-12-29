@@ -3,6 +3,22 @@
 All notable changes to **Oronix API** (`today.honkai.oronix.api`) are documented in this file.
 Each release entry is automatically extracted by `.github/workflows/release.yml` when pushing a `v*` tag (publishing only top-level `- ...` summary bullets to GitHub Releases and Telegram while keeping indented `  - ...` details here).
 
+## Unreleased
+
+### 中文
+
+#### 破坏性变更
+- 移除隐私模式锁定门控
+  - 调用只受总开关、分域策略上限与 Android 权限约束
+  - 移除 `ERR_PRIVACY_LOCKED` 与 `system.status` / `system.caps` 分域信息中的 `privacy_sensitive` 字段
+
+### English
+
+#### Breaking Changes
+- Remove the Privacy Mode lock gate
+  - Calls are limited by the master switch, per-domain policy ceilings, and Android permissions
+  - Removes `ERR_PRIVACY_LOCKED` and the `privacy_sensitive` field in the per-domain info of `system.status` / `system.caps`
+
 ## v1.0.0 (2026-12-27)
 
 ### 中文

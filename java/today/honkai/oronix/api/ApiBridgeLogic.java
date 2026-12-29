@@ -65,7 +65,6 @@ public final class ApiBridgeLogic {
     /* Invoke flags passed from host on TX_INVOKE. */
     public static final int INVOKE_FLAG_STREAM = 1 << 0;
     public static final int INVOKE_FLAG_HOST_FOREGROUND = 1 << 1;
-    public static final int INVOKE_FLAG_PRIVACY_LOCKED = 1 << 2;
 
     /* Result / accept codes (0 = success / accepted). */
     public static final int RESULT_OK = 0;
@@ -73,7 +72,6 @@ public final class ApiBridgeLogic {
     public static final int ERR_DISABLED = 1;
     public static final int ERR_POLICY_DENIED = 2;
     public static final int ERR_NO_PERMISSION = 3;
-    public static final int ERR_PRIVACY_LOCKED = 4;
     public static final int ERR_INVALID_ARGS = 5;
     public static final int ERR_UNKNOWN_METHOD = 6;
     public static final int ERR_UNSUPPORTED = 7;
@@ -297,13 +295,6 @@ public final class ApiBridgeLogic {
         }
     }
 
-    public static boolean isPrivacySensitiveDomain(int domain) {
-        return domain == DOMAIN_UI
-            || domain == DOMAIN_LOCATION
-            || domain == DOMAIN_CAMERA
-            || domain == DOMAIN_NEARBY;
-    }
-
     public static int packStatusFlags(boolean serviceReady, boolean globalEnabled, boolean fgsActive, int activeCalls) {
         int f = 0;
         if (serviceReady) f |= STATUS_SERVICE_READY;
@@ -370,15 +361,13 @@ public final class ApiBridgeLogic {
         ASK_USER,
         DENY_DISABLED,
         DENY_POLICY,
-        DENY_PRIVACY_LOCKED,
         DENY_UNKNOWN_METHOD
     }
 
     public static PolicyDecision evaluateCallPolicy(
             boolean globalEnabled,
             int domainPolicyPacked,
-            String method,
-            int invokeFlags) {
+            String method) {
         if (!globalEnabled) {
             return PolicyDecision.DENY_DISABLED;
         }
@@ -388,9 +377,6 @@ public final class ApiBridgeLogic {
         int domain = domainForMethod(method);
         if (domain < 0) {
             return PolicyDecision.DENY_UNKNOWN_METHOD;
-        }
-        if ((invokeFlags & INVOKE_FLAG_PRIVACY_LOCKED) != 0 && isPrivacySensitiveDomain(domain)) {
-            return PolicyDecision.DENY_PRIVACY_LOCKED;
         }
         int pol = unpackDomainPolicy(domainPolicyPacked, domain);
         if (pol == POLICY_OFF) {
@@ -408,7 +394,6 @@ public final class ApiBridgeLogic {
             case RESULT_OK: return 0;
             case ERR_DISABLED:
             case ERR_POLICY_DENIED:
-            case ERR_PRIVACY_LOCKED:
             case ERR_SECURITY:
             case ERR_USER_DENIED:
                 return -13; /* -EACCES */
@@ -441,7 +426,6 @@ public final class ApiBridgeLogic {
             case ERR_DISABLED: return "disabled";
             case ERR_POLICY_DENIED: return "policy_denied";
             case ERR_NO_PERMISSION: return "no_permission";
-            case ERR_PRIVACY_LOCKED: return "privacy_locked";
             case ERR_INVALID_ARGS: return "invalid_args";
             case ERR_UNKNOWN_METHOD: return "unknown_method";
             case ERR_UNSUPPORTED: return "unsupported";

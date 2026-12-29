@@ -48,8 +48,6 @@ public final class ApiPolicyStateLogicTest {
             == ApiBridgeLogic.ERR_DISABLED, "DENY_DISABLED -> ERR_DISABLED");
         check(ApiPolicyStateLogic.policyDecisionToErrorCode(ApiBridgeLogic.PolicyDecision.DENY_POLICY)
             == ApiBridgeLogic.ERR_POLICY_DENIED, "DENY_POLICY -> ERR_POLICY_DENIED");
-        check(ApiPolicyStateLogic.policyDecisionToErrorCode(ApiBridgeLogic.PolicyDecision.DENY_PRIVACY_LOCKED)
-            == ApiBridgeLogic.ERR_PRIVACY_LOCKED, "DENY_PRIVACY_LOCKED -> ERR_PRIVACY_LOCKED");
         check(ApiPolicyStateLogic.policyDecisionToErrorCode(ApiBridgeLogic.PolicyDecision.DENY_UNKNOWN_METHOD)
             == ApiBridgeLogic.ERR_UNKNOWN_METHOD, "DENY_UNKNOWN_METHOD -> ERR_UNKNOWN_METHOD");
 

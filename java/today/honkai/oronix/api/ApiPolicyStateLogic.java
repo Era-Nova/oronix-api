@@ -68,8 +68,6 @@ public final class ApiPolicyStateLogic {
                 return ApiBridgeLogic.ERR_DISABLED;
             case DENY_POLICY:
                 return ApiBridgeLogic.ERR_POLICY_DENIED;
-            case DENY_PRIVACY_LOCKED:
-                return ApiBridgeLogic.ERR_PRIVACY_LOCKED;
             case DENY_UNKNOWN_METHOD:
                 return ApiBridgeLogic.ERR_UNKNOWN_METHOD;
             default:
