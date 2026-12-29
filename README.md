@@ -36,7 +36,6 @@ Oronix isolates Android hardware & UI automation into a dedicated, **zero-`INTER
 | **BAL-Safe 128-Bit `actionToken` Trampoline** | `ApiBridgeActionActivity` (translucent, `excludeFromRecents="true"`, `noHistory="true"`) is gated by a single-use 128-bit lowercase hex `actionToken` (`30s` TTL). Missing, malformed, replayed, or expired tokens finish silently with zero UI. Foreground host sessions receive `EVENT_ACTION_REQUIRED` to launch the trampoline safely under Android 14/15 BAL rules; background sessions fall back to an actionable notification (`ApiNotifyActionReceiver`) or fail cleanly with `ERR_BACKGROUND_RESTRICTED`. |
 | **On-Demand Hardware FGS & 1-Tap Stop All** | `ApiBridgeForegroundService` (`location\|camera\|specialUse`, non-exported) runs strictly on demand while hardware leases (sensors, location, camera) are active, dynamically masks `foregroundServiceType` against granted runtime permissions, handles Android 14/15 `onTimeout()`, and exposes a one-tap **Stop All** kill-switch in both the persistent notification and `ApiBridgeSetupActivity`. |
 | **Hardened `ApiShareProvider` (`O_NOFOLLOW` + Inode Check)** | Non-exported read-only `ContentProvider` (`today.honkai.oronix.api.share`, `grantUriPermissions="true"`) staging shared files as `0600` under `<cacheDir>/share/<32hex>` (`<= 64 MiB`, `30 min` TTL, max 16 files). Every `openFile()` requires `"r"`, validates the 32-char hex token and canonical root containment, checks `Os.lstat()` non-symlink + `S_ISREG`, opens with `O_RDONLY \| O_NOFOLLOW`, and verifies `Os.fstat()` `(st_dev, st_ino)` equality against TOCTOU. |
-| **Privacy Mode Gating** | When Oronix sets `INVOKE_FLAG_PRIVACY_LOCKED` (`1 << 2`), the companion immediately denies all 4 privacy-sensitive domains (`ui`, `location`, `camera`, `nearby`) with `ERR_PRIVACY_LOCKED` (`-EACCES`). |
 | **Auditable Pure-Java R8 APK + Verified Static ARM64 CLI Asset** | Pure Java 11, Gradle-free, NDK-free, R8-shrunk release APK with **0** `lib/` or `*.so` entries, **0** `NATIVE` DEX methods, **0** AndroidX/`AlertDialog`/`Spinner` references, exact 6 components, and hardened Manifest (`allowBackup="false"`, `fullBackupContent="false"`, `extractNativeLibs="false"`, `usesCleartextTraffic="false"`). Bundles the DEFLATE-compressed static `aarch64-linux-musl` multi-call CLI at `assets/bin/arm64-v8a/oronix-api-tools` (verified by Gate 6 for `ELF64 LE EM_AARCH64`, `0 PT_INTERP`, `0 DT_NEEDED`; never executed by the companion APK itself). |
 
 [Full Security Architecture & Frozen Protocol Reference →](docs/security-and-protocol.md)
@@ -47,19 +46,19 @@ Oronix isolates Android hardware & UI automation into a dedicated, **zero-`INTER
 
 Oronix API organizes **32** canonical v1 methods across **2** system meta methods and **5** policy-controlled capability domains (`ApiBridgeLogic.java`):
 
-| Domain | ID | Default Policy | Privacy-Sensitive | Canonical v1 Methods |
-| :--- | :---: | :---: | :---: | :--- |
-| **System** *(meta)* | — | Allowed when enabled | No | `system.status`, `system.caps` |
-| **Device** (`device`) | `0` | **`ALLOW` (`2`)** | No | `device.info`, `device.battery`, `device.brightness`, `device.volume`, `device.vibrate`, `device.torch`, `device.tts`, `device.sensor.list`, `device.sensor.stream` |
-| **UI & Interaction** (`ui`) | `1` | **`ASK` (`1`)** | Yes | `ui.toast`, `ui.notify.post`, `ui.notify.remove`, `ui.notify.list`, `ui.dialog`, `ui.share`, `ui.clipboard.get`, `ui.clipboard.set`, `ui.biometric` |
-| **Location & Network** (`location`) | `2` | **`OFF` (`0`)** | Yes | `location.get`, `location.watch`, `network.info`, `wifi.info`, `wifi.scan` |
-| **Camera** (`camera`) | `3` | **`OFF` (`0`)** | Yes | `camera.info`, `camera.photo` |
-| **Nearby Hardware** (`nearby`) | `4` | **`OFF` (`0`)** | Yes | `bt.status`, `bt.scan`, `nfc.status`, `ir.frequencies`, `ir.transmit` |
+| Domain | ID | Default Policy | Canonical v1 Methods |
+| :--- | :---: | :---: | :--- |
+| **System** *(meta)* | — | Allowed when enabled | `system.status`, `system.caps` |
+| **Device** (`device`) | `0` | **`ALLOW` (`2`)** | `device.info`, `device.battery`, `device.brightness`, `device.volume`, `device.vibrate`, `device.torch`, `device.tts`, `device.sensor.list`, `device.sensor.stream` |
+| **UI & Interaction** (`ui`) | `1` | **`ASK` (`1`)** | `ui.toast`, `ui.notify.post`, `ui.notify.remove`, `ui.notify.list`, `ui.dialog`, `ui.share`, `ui.clipboard.get`, `ui.clipboard.set`, `ui.biometric` |
+| **Location & Network** (`location`) | `2` | **`OFF` (`0`)** | `location.get`, `location.watch`, `network.info`, `wifi.info`, `wifi.scan` |
+| **Camera** (`camera`) | `3` | **`OFF` (`0`)** | `camera.info`, `camera.photo` |
+| **Nearby Hardware** (`nearby`) | `4` | **`OFF` (`0`)** | `bt.status`, `bt.scan`, `nfc.status`, `ir.frequencies`, `ir.transmit` |
 
 **Policy modes**:
 - **`OFF` (`0`)**: Fails closed immediately (`ERR_POLICY_DENIED` / `-EACCES`); switching a domain to `OFF` also cancels any active calls in that domain.
 - **`ASK` (`1`)**: Prompts the user via the BAL-safe `ApiBridgeActionActivity` confirmation dialog before every call (`Allow Once` / `Deny`).
-- **`ALLOW` (`2`)**: Executes directly (still subject to Android runtime permissions, Privacy Mode, exclusive hardware leases, and the companion master switch).
+- **`ALLOW` (`2`)**: Executes directly (still subject to Android runtime permissions, exclusive hardware leases, and the companion master switch).
 
 ---
 
@@ -139,7 +138,7 @@ Requires **Android 10+** (`API 29+`) and **[Oronix](https://github.com/Era-Nova/
 
 | Guide | Covers |
 | :--- | :--- |
-| [Security & Frozen Protocols](docs/security-and-protocol.md) | Zero-`INTERNET` UID isolation, 19-permission allowlist, pre-Parcel single-signer auth, 5-domain policy ceiling, BAL-safe `actionToken`, on-demand FGS, `ApiShareProvider`, Privacy Mode, Binder IPC v1, and `VAPI_MAGIC` (`"API1"`) wire specs |
+| [Security & Frozen Protocols](docs/security-and-protocol.md) | Zero-`INTERNET` UID isolation, 19-permission allowlist, pre-Parcel single-signer auth, 5-domain policy ceiling, BAL-safe `actionToken`, on-demand FGS, `ApiShareProvider`, Binder IPC v1, and `VAPI_MAGIC` (`"API1"`) wire specs |
 | [Building from Source](docs/building.md) | Gradle-free / NDK-free APK build, C11 CLI build/test, signing chain, 5 static & 7 binary gates, contract sync, CI/Release |
 | [Contributor & AI Agent Guide](AGENTS.md) | Non-negotiable architectural redlines, frozen contract sync workflow, and common commands |
 | [Contributing](CONTRIBUTING.md) | Dual-licensing grant (`GPL-3.0-only` + commercial) and PR pre-flight checks |

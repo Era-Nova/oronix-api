@@ -742,7 +742,7 @@ public final class ApiBridgeHub {
                     return ApiBridgeLogic.ERR_TOO_MANY_CALLS;
                 }
                 decision = ApiBridgeLogic.evaluateCallPolicy(
-                    globalEnabled, domainPolicyPacked, method, invokeFlags);
+                    globalEnabled, domainPolicyPacked, method);
                 int denyCode = ApiPolicyStateLogic.policyDecisionToErrorCode(decision);
                 if (denyCode != ApiBridgeLogic.RESULT_OK) {
                     auditBuffer.record(
@@ -874,7 +874,7 @@ public final class ApiBridgeHub {
                 ApiBridgeLogic.PolicyDecision recheck;
                 synchronized (lock) {
                     recheck = ApiBridgeLogic.evaluateCallPolicy(
-                        globalEnabled, domainPolicyPacked, call.method, call.invokeFlags);
+                        globalEnabled, domainPolicyPacked, call.method);
                 }
                 int denyCode = ApiPolicyStateLogic.policyDecisionToErrorCode(recheck);
                 if (denyCode != ApiBridgeLogic.RESULT_OK) {
@@ -1051,7 +1051,6 @@ public final class ApiBridgeHub {
             dm.put("id", Integer.valueOf(d));
             dm.put("policy", ApiBridgeLogic.policyName(p));
             dm.put("policy_code", Integer.valueOf(p));
-            dm.put("privacy_sensitive", Boolean.valueOf(ApiBridgeLogic.isPrivacySensitiveDomain(d)));
             domains.put(ApiBridgeLogic.domainName(d), dm);
         }
         return domains;

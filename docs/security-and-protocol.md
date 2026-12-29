@@ -77,13 +77,12 @@ In addition, the Binder wire format uses **zero generic `Parcelable` or `Bundle`
 
 ## 3. Runtime Security, Policy Ceiling, BAL-Safe UI & Resource Isolation
 
-### Companion-Owned 5-Domain Policy Ceiling & Privacy Mode
+### Companion-Owned 5-Domain Policy Ceiling
 
 - `ApiBridgeHub` persists `global_enabled` (default `true`) and `domain_policy_packed` in companion-private `apibridge_prefs`. Each of the 5 domains occupies 2 bits (`0 = POLICY_OFF`, `1 = POLICY_ASK`, `2 = POLICY_ALLOW`; invalid bit value `3` is normalized closed to `POLICY_OFF`).
 - **Default ceilings**: `device = ALLOW (2)`, `ui = ASK (1)`, `location = OFF (0)`, `camera = OFF (0)`, `nearby = OFF (0)`.
 - Only local user interaction in `ApiBridgeSetupActivity` can change the master switch or any domain ceiling. Oronix and Linux guests cannot escalate policy over IPC.
 - Toggling the master switch off cancels all active calls (`ERR_DISABLED`); setting a domain to `POLICY_OFF` cancels all active calls in that domain (`ERR_POLICY_DENIED`). After a user approves a `POLICY_ASK` prompt, `ApiBridgeHub` re-evaluates policy under lock before dispatching the handler to close TOCTOU windows.
-- **Privacy Mode gating**: When Oronix sets `INVOKE_FLAG_PRIVACY_LOCKED` (`1 << 2`), calls targeting any of the 4 privacy-sensitive domains (`ui`, `location`, `camera`, `nearby`) are rejected immediately with `ERR_PRIVACY_LOCKED` (`-EACCES`).
 
 ### BAL-Safe `ApiBridgeActionActivity` & 128-Bit `actionToken`
 
@@ -159,7 +158,7 @@ Android 14/15 enforces strict Background Activity Launch (BAL) restrictions. `Ap
 
 **`domainPolicyPacked`**: 2 bits per domain at shift `domain * 2` (`0=device`, `1=ui`, `2=location`, `3=camera`, `4=nearby`): `0 = POLICY_OFF`, `1 = POLICY_ASK`, `2 = POLICY_ALLOW` (`3` clamped to `POLICY_OFF`).
 
-**`invokeFlags`**: `INVOKE_FLAG_STREAM (1 << 0)`, `INVOKE_FLAG_HOST_FOREGROUND (1 << 1)`, `INVOKE_FLAG_PRIVACY_LOCKED (1 << 2)`.
+**`invokeFlags`**: `INVOKE_FLAG_STREAM (1 << 0)`, `INVOKE_FLAG_HOST_FOREGROUND (1 << 1)`.
 
 **`eventType`**: `EVENT_DATA (1)`, `EVENT_ACTION_REQUIRED (2)`, `EVENT_PROGRESS (3)`.
 
@@ -171,7 +170,6 @@ Android 14/15 enforces strict Background Activity Launch (BAL) restrictions. `Ap
 | `1` | `ERR_DISABLED` | `disabled` | `-13` (`-EACCES`) |
 | `2` | `ERR_POLICY_DENIED` | `policy_denied` | `-13` (`-EACCES`) |
 | `3` | `ERR_NO_PERMISSION` | `no_permission` | `-1` (`-EPERM`) |
-| `4` | `ERR_PRIVACY_LOCKED` | `privacy_locked` | `-13` (`-EACCES`) |
 | `5` | `ERR_INVALID_ARGS` | `invalid_args` | `-22` (`-EINVAL`) |
 | `6` | `ERR_UNKNOWN_METHOD` | `unknown_method` | `-38` (`-ENOSYS`) |
 | `7` | `ERR_UNSUPPORTED` | `unsupported` | `-19` (`-ENODEV`) |

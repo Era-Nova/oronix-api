@@ -36,7 +36,6 @@ Oronix 将 Android 硬件与自动化桥接拆分为独立、**零 `INTERNET`** 
 | **BAL-Safe 128 位 `actionToken` 跳板** | `ApiBridgeActionActivity`（半透明、`excludeFromRecents="true"`、`noHistory="true"`）受 `ApiBridgeHub` 签发的单次 128 位小写十六进制 `actionToken`（`30s` TTL）保护；缺失、非法、重放或过期令牌直接静默退出且不展示任何界面。宿主位于前台时通过 `EVENT_ACTION_REQUIRED` 遵守 Android 14/15 BAL 规则安全拉起；宿主位于后台时降级为可操作通知（`ApiNotifyActionReceiver`），无通知权限时干净返回 `ERR_BACKGROUND_RESTRICTED`。 |
 | **按需硬件前台服务与一键全部停止** | 非导出 `ApiBridgeForegroundService`（`location\|camera\|specialUse`）仅在传感器、定位、相机等硬件租约活跃时按需启动，按运行时已授权限动态掩码 `foregroundServiceType`，完整处理 Android 14/15 `onTimeout()`，并在持续通知与 `ApiBridgeSetupActivity` 同时提供一键 **全部停止（Stop All）** 急停开关。 |
 | **加固 `ApiShareProvider`（`O_NOFOLLOW` + inode 校验）** | 非导出只读 `ContentProvider`（`today.honkai.oronix.api.share`，`grantUriPermissions="true"`），将待分享文件以 `0600` 暂存于 `<cacheDir>/share/<32hex>`（上限 `64 MiB`、`30 分钟` TTL、最多 16 个文件）；每次 `openFile()` 强制要求 `"r"` 只读模式、校验 32 位十六进制令牌与规范路径根约束、执行 `Os.lstat()` 非符号链接 + `S_ISREG` 检查、`O_RDONLY \| O_NOFOLLOW` 打开，并复核 `Os.fstat()` `(st_dev, st_ino)` 一致以防 TOCTOU。 |
-| **隐私模式门控** | 当 Oronix 宿主置位 `INVOKE_FLAG_PRIVACY_LOCKED`（`1 << 2`）时，伴侣立即拒绝所有 4 个隐私敏感域（`ui`、`location`、`camera`、`nearby`）的调用并返回 `ERR_PRIVACY_LOCKED`（`-EACCES`）。 |
 | **可审计纯 Java R8 包 + 静态 ARM64 CLI 资产门禁** | 纯 Java 11、免 Gradle、免 NDK、R8 裁剪正式包，含 **0** 个 `lib/` 或 `*.so` 条目、**0** 个 `NATIVE` DEX 方法、**0** 个 AndroidX/`AlertDialog`/`Spinner` 引用、精确 6 个组件与加固 Manifest（`allowBackup="false"`、`fullBackupContent="false"`、`extractNativeLibs="false"`、`usesCleartextTraffic="false"`）；内嵌 DEFLATE 压缩的静态 `aarch64-linux-musl` 多合一资产 `assets/bin/arm64-v8a/oronix-api-tools`（由门禁 6 校验 `ELF64 LE EM_AARCH64`、`0 PT_INTERP`、`0 DT_NEEDED`，伴生 APK 自身绝不执行该资产）。 |
 
 [查看完整安全架构与冻结协议规范 →](docs/zh-CN/security-and-protocol.md)
@@ -47,19 +46,19 @@ Oronix 将 Android 硬件与自动化桥接拆分为独立、**零 `INTERNET`** 
 
 Oronix API 将全部 **32** 个规范 v1 方法划分为 **2** 个系统元方法与 **5** 个受本地策略上限管控的能力域（`ApiBridgeLogic.java`）：
 
-| 能力域 | 编号 | 默认策略 | 隐私敏感 | 规范 v1 方法列表 |
-| :--- | :---: | :---: | :---: | :--- |
-| **系统（meta）** | — | 总开关开启即允许 | 否 | `system.status`、`system.caps` |
-| **设备与传感器（`device`）** | `0` | **`允许（ALLOW = 2）`** | 否 | `device.info`、`device.battery`、`device.brightness`、`device.volume`、`device.vibrate`、`device.torch`、`device.tts`、`device.sensor.list`、`device.sensor.stream` |
-| **界面与交互（`ui`）** | `1` | **`询问（ASK = 1）`** | 是 | `ui.toast`、`ui.notify.post`、`ui.notify.remove`、`ui.notify.list`、`ui.dialog`、`ui.share`、`ui.clipboard.get`、`ui.clipboard.set`、`ui.biometric` |
-| **定位与网络（`location`）** | `2` | **`关闭（OFF = 0）`** | 是 | `location.get`、`location.watch`、`network.info`、`wifi.info`、`wifi.scan` |
-| **相机（`camera`）** | `3` | **`关闭（OFF = 0）`** | 是 | `camera.info`、`camera.photo` |
-| **近场硬件（`nearby`）** | `4` | **`关闭（OFF = 0）`** | 是 | `bt.status`、`bt.scan`、`nfc.status`、`ir.frequencies`、`ir.transmit` |
+| 能力域 | 编号 | 默认策略 | 规范 v1 方法列表 |
+| :--- | :---: | :---: | :--- |
+| **系统（meta）** | — | 总开关开启即允许 | `system.status`、`system.caps` |
+| **设备与传感器（`device`）** | `0` | **`允许（ALLOW = 2）`** | `device.info`、`device.battery`、`device.brightness`、`device.volume`、`device.vibrate`、`device.torch`、`device.tts`、`device.sensor.list`、`device.sensor.stream` |
+| **界面与交互（`ui`）** | `1` | **`询问（ASK = 1）`** | `ui.toast`、`ui.notify.post`、`ui.notify.remove`、`ui.notify.list`、`ui.dialog`、`ui.share`、`ui.clipboard.get`、`ui.clipboard.set`、`ui.biometric` |
+| **定位与网络（`location`）** | `2` | **`关闭（OFF = 0）`** | `location.get`、`location.watch`、`network.info`、`wifi.info`、`wifi.scan` |
+| **相机（`camera`）** | `3` | **`关闭（OFF = 0）`** | `camera.info`、`camera.photo` |
+| **近场硬件（`nearby`）** | `4` | **`关闭（OFF = 0）`** | `bt.status`、`bt.scan`、`nfc.status`、`ir.frequencies`、`ir.transmit` |
 
 **策略档位说明**：
 - **关闭（`OFF = 0`）**：默认拒绝所有调用（`ERR_POLICY_DENIED` / `-EACCES`）；将某个域切回关闭时也会立即取消该域正在运行的活动调用。
 - **询问（`ASK = 1`）**：每次调用前通过 BAL-safe `ApiBridgeActionActivity` 弹窗请求用户审批（`本次允许` / `拒绝`）。
-- **允许（`ALLOW = 2`）**：直接执行（仍受 Android 运行时权限、隐私模式、互斥硬件租约与伴侣总开关约束）。
+- **允许（`ALLOW = 2`）**：直接执行（仍受 Android 运行时权限、互斥硬件租约与伴侣总开关约束）。
 
 ---
 
@@ -139,7 +138,7 @@ oronix-api list-applets                                # 输出 oronix-api 及�
 
 | 文档 | 内容摘要 |
 | :--- | :--- |
-| [安全架构与冻结协议规范](docs/zh-CN/security-and-protocol.md) | 零 `INTERNET` UID 隔离、19 项权限白名单、读取 Parcel 前单签名鉴权、5 域策略上限、BAL-Safe `actionToken`、按需 FGS、`ApiShareProvider`、隐私模式、Binder IPC v1 与 `VAPI_MAGIC`（`"API1"`）线缆协议 |
+| [安全架构与冻结协议规范](docs/zh-CN/security-and-protocol.md) | 零 `INTERNET` UID 隔离、19 项权限白名单、读取 Parcel 前单签名鉴权、5 域策略上限、BAL-Safe `actionToken`、按需 FGS、`ApiShareProvider`、Binder IPC v1 与 `VAPI_MAGIC`（`"API1"`）线缆协议 |
 | [从源码构建与测试](docs/zh-CN/building.md) | 免 Gradle / 免 NDK 构建、C11 CLI 编译测试、签名链、5 项静态与 7 项产物门禁、契约同步、CI/发版流程 |
 | [贡献者与 AI Agent 指南](AGENTS.md) | 不可突破架构红线、共享契约同步流程与常用命令 |
 | [贡献指南](CONTRIBUTING.md) | `GPL-3.0-only` 与商业双授权贡献条款及 PR 自检 |

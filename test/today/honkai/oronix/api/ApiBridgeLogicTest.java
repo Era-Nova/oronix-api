@@ -105,23 +105,18 @@ public final class ApiBridgeLogicTest {
         check(ApiBridgeLogic.unpackDomainPolicy(corruptPol, ApiBridgeLogic.DOMAIN_NEARBY) == ApiBridgeLogic.POLICY_OFF,
             "corrupt 2-bit policy fails closed to OFF");
 
-        /* 2. Policy decision engine & Privacy Mode */
-        check(ApiBridgeLogic.evaluateCallPolicy(false, customPol, ApiBridgeLogic.METHOD_DEVICE_BATTERY, 0)
+        /* 2. Policy decision engine */
+        check(ApiBridgeLogic.evaluateCallPolicy(false, customPol, ApiBridgeLogic.METHOD_DEVICE_BATTERY)
             == ApiBridgeLogic.PolicyDecision.DENY_DISABLED, "global disabled rejects calls");
-        check(ApiBridgeLogic.evaluateCallPolicy(true, customPol, ApiBridgeLogic.METHOD_SYSTEM_STATUS,
-            ApiBridgeLogic.INVOKE_FLAG_PRIVACY_LOCKED) == ApiBridgeLogic.PolicyDecision.ALLOW,
-            "system.status allowed when global enabled");
-        check(ApiBridgeLogic.evaluateCallPolicy(true, customPol, ApiBridgeLogic.METHOD_DEVICE_BATTERY,
-            ApiBridgeLogic.INVOKE_FLAG_PRIVACY_LOCKED) == ApiBridgeLogic.PolicyDecision.ALLOW,
-            "non-sensitive device domain allowed under privacy lock");
-        check(ApiBridgeLogic.evaluateCallPolicy(true, customPol, ApiBridgeLogic.METHOD_LOCATION_GET,
-            ApiBridgeLogic.INVOKE_FLAG_PRIVACY_LOCKED) == ApiBridgeLogic.PolicyDecision.DENY_PRIVACY_LOCKED,
-            "location blocked under privacy lock");
-        check(ApiBridgeLogic.evaluateCallPolicy(true, customPol, ApiBridgeLogic.METHOD_CAMERA_PHOTO, 0)
+        check(ApiBridgeLogic.evaluateCallPolicy(true, customPol, ApiBridgeLogic.METHOD_SYSTEM_STATUS)
+            == ApiBridgeLogic.PolicyDecision.ALLOW, "system.status allowed when global enabled");
+        check(ApiBridgeLogic.evaluateCallPolicy(true, customPol, ApiBridgeLogic.METHOD_DEVICE_BATTERY)
+            == ApiBridgeLogic.PolicyDecision.ALLOW, "device ALLOW returns ALLOW");
+        check(ApiBridgeLogic.evaluateCallPolicy(true, customPol, ApiBridgeLogic.METHOD_CAMERA_PHOTO)
             == ApiBridgeLogic.PolicyDecision.ASK_USER, "camera ASK returns ASK_USER");
-        check(ApiBridgeLogic.evaluateCallPolicy(true, customPol, ApiBridgeLogic.METHOD_NFC_STATUS, 0)
+        check(ApiBridgeLogic.evaluateCallPolicy(true, customPol, ApiBridgeLogic.METHOD_NFC_STATUS)
             == ApiBridgeLogic.PolicyDecision.DENY_POLICY, "nearby OFF returns DENY_POLICY");
-        check(ApiBridgeLogic.evaluateCallPolicy(true, customPol, "sms.list", 0)
+        check(ApiBridgeLogic.evaluateCallPolicy(true, customPol, "sms.list")
             == ApiBridgeLogic.PolicyDecision.DENY_UNKNOWN_METHOD, "unknown/excluded method denied");
 
         /* 3. Method name & token validation */
